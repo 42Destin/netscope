@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nmaprun scanner="nmap" args="nmap -sV -oX - 192.168.56.102" version="7.94">
+<host>
+<status state="up" reason="arp-response"/>
+<address addr="192.168.56.102" addrtype="ipv4"/>
+<hostnames><hostname name="metasploitable" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="21"><state state="open"/><service name="ftp" product="vsftpd" version="2.3.4"><cpe>cpe:/a:vsftpd:vsftpd:2.3.4</cpe></service></port>
+<port protocol="tcp" portid="22"><state state="open"/><service name="ssh" product="OpenSSH" version="4.7p1 Debian 8ubuntu1" extrainfo="protocol 2.0"><cpe>cpe:/a:openbsd:openssh:4.7p1</cpe></service></port>
+<port protocol="tcp" portid="23"><state state="open"/><service name="telnet" product="Linux telnetd"/></port>
+<port protocol="tcp" portid="80"><state state="open"/><service name="http" product="Apache httpd" version="2.2.8" extrainfo="(Ubuntu) DAV/2"><cpe>cpe:/a:apache:http_server:2.2.8</cpe></service></port>
+<port protocol="tcp" portid="139"><state state="open"/><service name="netbios-ssn" product="Samba smbd" version="3.0.20-Debian"/></port>
+<port protocol="tcp" portid="445"><state state="open"/><service name="microsoft-ds" product="Samba smbd" version="3.0.20-Debian"><cpe>cpe:/a:samba:samba:3.0.20</cpe></service></port>
+<port protocol="tcp" portid="3306"><state state="open"/><service name="mysql" product="MySQL" version="5.0.51a-3ubuntu5"><cpe>cpe:/a:mysql:mysql:5.0.51a</cpe></service></port>
+<port protocol="tcp" portid="3632"><state state="open"/><service name="distccd" product="distccd" version="v1"/></port>
+<port protocol="tcp" portid="6667"><state state="open"/><service name="irc" product="UnrealIRCd" version="3.2.8.1"/></port>
+</ports>
+</host>
+<host>
+<status state="up" reason="arp-response"/>
+<address addr="192.168.56.110" addrtype="ipv4"/>
+<hostnames><hostname name="web-01" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="22"><state state="open"/><service name="ssh" product="OpenSSH" version="8.2p1 Ubuntu" extrainfo="protocol 2.0"><cpe>cpe:/a:openbsd:openssh:8.2p1</cpe></service></port>
+<port protocol="tcp" portid="80"><state state="open"/><service name="http" product="Apache httpd" version="2.4.49"><cpe>cpe:/a:apache:http_server:2.4.49</cpe></service></port>
+<port protocol="tcp" portid="6379"><state state="open"/><service name="redis" product="Redis key-value store" version="5.0.7"/></port>
+</ports>
+</host>
+</nmaprun>

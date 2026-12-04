@@ -1,0 +1,99 @@
+<div align="center">
+
+<img src="assets/demo.svg" width="100%" alt="netscope demo"/>
+
+<img src="https://img.shields.io/badge/Python-0a0e14?style=for-the-badge&labelColor=0a0e14&logo=python&logoColor=00d4ff"/>
+<img src="https://img.shields.io/badge/stdlib_only-0_dependencies-7ddc7d?style=for-the-badge&labelColor=0a0e14"/>
+<img src="https://img.shields.io/badge/recon_%E2%86%92_exploitable-e06c75?style=for-the-badge&labelColor=0a0e14"/>
+
+**Turns a network scan into a ranked list of exploitable findings — which host, which service, which CVE, and how you'd use it.**
+
+</div>
+
+## What it does
+
+`netscope` runs an `nmap` service scan (or reads one you already have), then does the part that actually takes judgement:
+
+- **Maps services to known vulnerabilities.** Each detected product and version is matched against a curated knowledge base of real CVEs, with proper version-range matching so an unaffected version is not flagged.
+- **Ranks by exploitability, not just CVSS.** The score folds in whether a public exploit or Metasploit module exists, whether the flaw is in the CISA Known Exploited catalogue, and whether it is remote and unauthenticated.
+- **Tells you how to use each finding.** Every result carries a short how-to, the Metasploit module and Exploit-DB id when there is one, and the NVD reference.
+- **Flags exposures, not only CVEs.** Cleartext and often-misconfigured services (telnet, FTP, SMB, Redis, RDP, VNC, MongoDB) are reported with the first checks to run.
+- **Separates confirmed from possible.** Version-matched findings are marked `likely`; version-less matches are `possible`, so the report never overstates certainty.
+
+Output is a colored terminal report, JSON, or a Markdown report for a write-up.
+
+## Scope and legal
+
+This is a tool for **authorized** work only: your own networks, a home lab, CTF ranges, or an engagement you have written permission for. Scanning or probing systems you do not own or have permission to test is illegal in most countries.
+
+`netscope` **reports** attack surface and points at public references. It does not launch exploits, and it does not touch the target beyond the scan itself — there is deliberately no "clean up logs" or anti-forensics feature, because destroying a target's logs is both illegal and the opposite of what real assessment work does.
+
+## Install
+
+```bash
+git clone https://github.com/42Destin/netscope && cd netscope
+pip install .
+```
+
+No Python dependencies. `nmap` is needed to scan; without it you can still analyze an existing scan with `--import`.
+
+## Usage
+
+```
+netscope [options] <target ...>
+
+ target              ip, cidr or hostname (nmap target syntax)
+ -p, --profile P     fast | top | full | stealth   (default fast)
+ --ports SPEC        override ports (nmap -p syntax)
+ --import XML        analyze an existing nmap -oX scan instead of scanning
+ --min SEV           hide findings below low | medium | high | critical
+ --json FILE         write findings as JSON
+ --md FILE           write a Markdown report
+ --print-cmd         print the nmap command that would run, and exit
+ --nmap PATH         path to the nmap binary
+ --no-color
+```
+
+Profiles: `fast` (top 1000 ports), `top` (top 100), `full` (all 65535), `stealth` (SYN scan, slow timing, low retries — needs root for `-sS`).
+
+### Examples
+
+```bash
+netscope 192.168.56.0/24                 # scan a lab subnet and rank the surface
+netscope -p stealth 10.10.10.5           # quiet SYN scan, service detection
+netscope 10.10.10.0/24 --min high        # only the findings worth acting on first
+netscope --import scan.xml --md out.md    # turn an existing nmap scan into a report
+netscope --print-cmd -p full 10.0.0.1     # see exactly what nmap would be run
+```
+
+Feeding an existing scan is the offline path — scan once with nmap, analyze as often as you like:
+
+```bash
+nmap -sV -oX scan.xml 192.168.56.0/24
+netscope --import scan.xml
+```
+
+## How it works
+
+| File | Role |
+|---|---|
+| `scan.py` | builds and runs the nmap command per profile; `--print-cmd` to inspect it |
+| `parse.py` | parses nmap XML into a host / service / version model |
+| `vulndb.py` | version-range matching of services against the CVE knowledge base |
+| `rank.py` | exposure rules plus the exploitability score and severity buckets |
+| `report.py` | terminal, JSON and Markdown output |
+| `data/vulns.json` | the curated service-to-CVE knowledge base |
+
+The score is `cvss x 7`, plus points for a public exploit, a Metasploit module, CISA-KEV listing, and remote/unauthenticated access, discounted when the match is only `possible`. It is a triage order, not a guarantee — always confirm a finding before relying on it.
+
+## Knowledge base
+
+`data/vulns.json` is a readable list of entries (`product`, `versions`, `cve`, `cvss`, exploit availability, a how-to and references). Adding a vulnerability is one JSON object — no code change.
+
+## Try it
+
+```bash
+netscope --import examples/metasploitable.xml
+```
+
+A sample scan of a Metasploitable-style host is included so you can see the full report without touching a real network.
