@@ -34,3 +34,26 @@ def run(targets, profile="fast", ports=None, nmap="nmap"):
     if not proc.stdout.strip():
         raise RuntimeError(proc.stderr.strip() or "nmap produced no output")
     return proc.stdout
+
+
+def discover(target, nmap="nmap"):
+    if not available(nmap):
+        raise RuntimeError(f"{nmap} not found; install nmap to sweep for live hosts")
+    proc = subprocess.run([nmap, "-sn", "-oX", "-", target], capture_output=True, text=True)
+    if not proc.stdout.strip():
+        raise RuntimeError(proc.stderr.strip() or "nmap produced no output")
+    return proc.stdout
+
+
+def local_networks():
+    nets = []
+    try:
+        out = subprocess.run(["ip", "-o", "-4", "addr", "show", "scope", "global"],
+                             capture_output=True, text=True).stdout
+    except OSError:
+        return nets
+    for ln in out.splitlines():
+        parts = ln.split()
+        if len(parts) >= 4:
+            nets.append((parts[1], parts[3]))
+    return nets

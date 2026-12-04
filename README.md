@@ -39,10 +39,17 @@ No Python dependencies. `nmap` is needed to scan; without it you can still analy
 
 ## Usage
 
+Run it with no target for an interactive menu that detects your networks, finds the live hosts and lets you pick what to scan:
+
+```bash
+netscope          # or: netscope -i
+```
+
 ```
 netscope [options] <target ...>
 
  target              ip, cidr or hostname (nmap target syntax)
+ -i, --menu          interactive menu: detect networks, sweep, pick what to scan
  -p, --profile P     fast | top | full | stealth   (default fast)
  --ports SPEC        override ports (nmap -p syntax)
  --import XML        analyze an existing nmap -oX scan instead of scanning

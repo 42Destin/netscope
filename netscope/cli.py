@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import parse, rank, report, scan, vulndb
+from . import menu, parse, rank, report, scan, vulndb
 
 ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
@@ -33,12 +33,24 @@ def main(argv=None):
     ap.add_argument("--md", metavar="FILE", help="write a markdown report")
     ap.add_argument("--nmap", default="nmap", help="path to the nmap binary")
     ap.add_argument("--no-color", action="store_true")
+    ap.add_argument("-i", "--menu", action="store_true", help="interactive menu to choose what to scan")
     ap.add_argument("--print-cmd", action="store_true", help="print the nmap command and exit")
     a = ap.parse_args(argv)
 
     if a.print_cmd:
         print(" ".join(scan.command(a.targets, a.profile, a.ports, a.nmap)))
         return 0
+
+    if a.menu or (not a.imp and not a.targets and sys.stdin.isatty()):
+        sel = menu.run_menu(a.nmap)
+        if not sel:
+            return 0
+        mode, value, profile = sel
+        if mode == "import":
+            a.imp = value
+        else:
+            a.targets, a.profile = value, profile
+
     if not a.imp and not a.targets:
         ap.error("give a target to scan, or --import a scan")
     if not a.imp:
