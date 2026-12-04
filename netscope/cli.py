@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import menu, parse, rank, report, scan, vulndb
+from . import menu, parse, progress, rank, report, scan, vulndb
 
 ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
@@ -57,7 +57,14 @@ def main(argv=None):
         sys.stderr.write("netscope: only scan networks you own or are explicitly authorized to test\n")
 
     try:
-        xml = open(a.imp, encoding="utf-8").read() if a.imp else scan.run(a.targets, a.profile, a.ports, a.nmap)
+        if a.imp:
+            xml = open(a.imp, encoding="utf-8").read()
+        elif sys.stderr.isatty():
+            render, clear = progress.make_bar()
+            xml = scan.run_live(a.targets, a.profile, a.ports, a.nmap, render)
+            clear()
+        else:
+            xml = scan.run(a.targets, a.profile, a.ports, a.nmap)
     except (RuntimeError, OSError) as e:
         sys.stderr.write(f"error: {e}\n")
         return 2

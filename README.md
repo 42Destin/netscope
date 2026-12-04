@@ -63,6 +63,8 @@ netscope [options] <target ...>
 
 Profiles: `fast` (top 1000 ports), `top` (top 100), `full` (all 65535), `stealth` (SYN scan, slow timing, low retries — needs root for `-sS`).
 
+When run in a terminal, netscope streams nmap's live stats into a progress bar so you can see the scan advance; when its output is piped, it stays quiet.
+
 ### Examples
 
 ```bash
