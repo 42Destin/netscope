@@ -47,7 +47,7 @@ No Python dependencies. `nmap` is needed to scan; without it you can still analy
 
 ## Usage
 
-Run it with no target for an interactive menu that detects your networks, finds the live hosts and lets you pick what to scan:
+Run it with no target for an interactive menu that detects your networks, finds the live hosts and lets you pick what to scan — and, once the report is printed, offers to verify the findings, print the exploitation plan or write the resource script:
 
 ```bash
 netscope          # or: netscope -i

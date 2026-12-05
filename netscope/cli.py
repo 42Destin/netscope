@@ -19,6 +19,55 @@ def analyze(xml):
     return hosts, findings
 
 
+def _verify_progress():
+    if not sys.stderr.isatty():
+        return None
+
+    def vp(i, n, f):
+        sys.stderr.write(f"\r  verifying {i}/{n} ...".ljust(40))
+        sys.stderr.flush()
+    return vp
+
+
+def run_verify(a, findings, color):
+    try:
+        results = verify.verify(findings, a.nmap, _verify_progress())
+        if sys.stderr.isatty():
+            sys.stderr.write("\r" + " " * 40 + "\r")
+        sys.stdout.write(report.verification(results, color))
+    except RuntimeError as e:
+        sys.stderr.write(f"error: {e}\n")
+
+
+def post_scan_menu(a, findings, color):
+    while True:
+        print()
+        print("next:")
+        print("  1) verify findings    (safe nmap detection, no exploitation)")
+        print("  2) exploitation plan  (commands to run yourself)")
+        print("  3) write Metasploit resource script (.rc)")
+        print("  q) done")
+        try:
+            ch = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if ch in ("", "q", "Q"):
+            return
+        if ch == "1":
+            run_verify(a, findings, color)
+        elif ch == "2":
+            sys.stdout.write("\n" + exploit.plan(findings))
+        elif ch == "3":
+            try:
+                path = input("file [netscope.rc]: ").strip() or "netscope.rc"
+            except (EOFError, KeyboardInterrupt):
+                print()
+                continue
+            open(path, "w", encoding="utf-8").write(exploit.resource(findings))
+            print(f"wrote {path} — review it, then: msfconsole -r {path}")
+
+
 def collect(a, live=True):
     if a.imp:
         xml = open(a.imp, encoding="utf-8").read()
@@ -124,11 +173,13 @@ def main(argv=None):
             sys.stderr.write(f"error: {e}\n")
             return 2
 
+    from_menu = False
     if a.menu or (not a.imp and not a.targets and sys.stdin.isatty()):
         sel = menu.run_menu(a.nmap)
         if not sel:
             return 0
         mode, value, profile = sel
+        from_menu = True
         if mode == "import":
             a.imp = value
         else:
@@ -150,18 +201,7 @@ def main(argv=None):
     sys.stdout.write(report.terminal(hosts, findings, color=color))
 
     if a.verify:
-        vp = None
-        if sys.stderr.isatty():
-            def vp(i, n, f):
-                sys.stderr.write(f"\r  verifying {i}/{n} ...".ljust(40))
-                sys.stderr.flush()
-        try:
-            results = verify.verify(findings, a.nmap, vp)
-            if sys.stderr.isatty():
-                sys.stderr.write("\r" + " " * 40 + "\r")
-            sys.stdout.write(report.verification(results, color))
-        except RuntimeError as e:
-            sys.stderr.write(f"error: {e}\n")
+        run_verify(a, findings, color)
     if a.exploit:
         sys.stdout.write("\n" + exploit.plan(findings))
     if a.rc:
@@ -171,6 +211,9 @@ def main(argv=None):
         open(a.json, "w", encoding="utf-8").write(report.to_json(findings))
     if a.md:
         open(a.md, "w", encoding="utf-8").write(report.to_md(hosts, findings))
+
+    if from_menu and not (a.verify or a.exploit or a.rc):
+        post_scan_menu(a, findings, color)
     return 0
 
 
