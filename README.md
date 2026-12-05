@@ -45,6 +45,13 @@ Run it with no target for an interactive menu that detects your networks, finds 
 netscope          # or: netscope -i
 ```
 
+Or skip the menu entirely. `--auto` detects your network, sweeps it and scans whatever is live; `--watch` keeps doing that on an interval and prints only what changed since last time — a new device, a newly open port, a new finding:
+
+```bash
+netscope --auto            # one shot, no prompts
+netscope --watch 120       # re-scan every 120s, report changes (Ctrl+C to stop)
+```
+
 ```
 netscope [options] <target ...>
 
@@ -53,6 +60,8 @@ netscope [options] <target ...>
  -p, --profile P     fast | top | full | stealth   (default fast)
  --ports SPEC        override ports (nmap -p syntax)
  --import XML        analyze an existing nmap -oX scan instead of scanning
+ --auto              auto-detect your network, sweep it, scan the live hosts
+ --watch [SECONDS]   re-scan on an interval and report what changed (default 300s)
  --min SEV           hide findings below low | medium | high | critical
  --json FILE         write findings as JSON
  --md FILE           write a Markdown report

@@ -1,7 +1,8 @@
 import argparse
 import sys
+import time
 
-from . import menu, parse, progress, rank, report, scan, vulndb
+from . import menu, monitor, parse, progress, rank, report, scan, vulndb
 
 ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
@@ -18,6 +19,64 @@ def analyze(xml):
     return hosts, findings
 
 
+def collect(a, live=True):
+    if a.imp:
+        xml = open(a.imp, encoding="utf-8").read()
+    elif live and sys.stderr.isatty():
+        render, clear = progress.make_bar()
+        xml = scan.run_live(a.targets, a.profile, a.ports, a.nmap, render)
+        clear()
+    else:
+        xml = scan.run(a.targets, a.profile, a.ports, a.nmap)
+    return analyze(xml)
+
+
+def auto_resolve(net, nmap):
+    hosts = parse.parse(scan.discover(net, nmap))
+    ips = [h.ip for h in hosts if h.ip and h.ip != "?"]
+    return ips or [net]
+
+
+def watch_loop(a):
+    net = None if a.targets else scan.default_network()
+    if not a.targets and not net:
+        sys.stderr.write("error: could not detect a local network; pass a target with --watch\n")
+        return 2
+    label = net or " ".join(a.targets)
+    sys.stderr.write(f"netscope: watching {label} every {a.watch}s — scan only what you are authorized to\n")
+    baseline = None
+    try:
+        while True:
+            try:
+                if net:
+                    a.targets = auto_resolve(net, a.nmap)
+                hosts, findings = collect(a, live=False)
+            except (RuntimeError, OSError) as e:
+                sys.stderr.write(f"error: {e}\n")
+                time.sleep(a.watch)
+                continue
+            snap = monitor.snapshot(hosts, findings)
+            ts = time.strftime("%H:%M:%S")
+            if baseline is None:
+                sys.stdout.write(report.terminal(hosts, findings, color=sys.stdout.isatty()))
+                print(f"[{ts}] baseline set — watching for changes (Ctrl+C to stop)")
+                baseline = snap
+            else:
+                changes = monitor.diff(baseline, snap)
+                if changes:
+                    print(f"[{ts}] {len(changes)} change(s):")
+                    for sign, msg in changes:
+                        print(f"  {sign} {msg}")
+                    baseline = snap
+                else:
+                    print(f"[{ts}] no change")
+            sys.stdout.flush()
+            time.sleep(a.watch)
+    except KeyboardInterrupt:
+        print("\nstopped")
+        return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="netscope",
@@ -28,6 +87,10 @@ def main(argv=None):
     ap.add_argument("--ports", help="override ports, nmap -p syntax")
     ap.add_argument("--import", dest="imp", metavar="XML",
                     help="analyze an existing nmap -oX scan instead of scanning")
+    ap.add_argument("--auto", action="store_true",
+                    help="auto-detect your local network, find live hosts and scan them, no prompts")
+    ap.add_argument("--watch", nargs="?", type=int, const=300, metavar="SECONDS",
+                    help="re-scan on an interval and report what changed (default 300s)")
     ap.add_argument("--min", choices=list(ORDER), default="low", help="hide findings below this severity")
     ap.add_argument("--json", metavar="FILE", help="write findings as JSON")
     ap.add_argument("--md", metavar="FILE", help="write a markdown report")
@@ -40,6 +103,21 @@ def main(argv=None):
     if a.print_cmd:
         print(" ".join(scan.command(a.targets, a.profile, a.ports, a.nmap)))
         return 0
+
+    if a.watch is not None:
+        return watch_loop(a)
+
+    if a.auto and not a.targets:
+        net = scan.default_network()
+        if not net:
+            sys.stderr.write("error: could not detect a local network; give a target or use --import\n")
+            return 2
+        sys.stderr.write(f"netscope: auto-scanning {net}\n")
+        try:
+            a.targets = auto_resolve(net, a.nmap)
+        except (RuntimeError, OSError) as e:
+            sys.stderr.write(f"error: {e}\n")
+            return 2
 
     if a.menu or (not a.imp and not a.targets and sys.stdin.isatty()):
         sel = menu.run_menu(a.nmap)
@@ -57,21 +135,12 @@ def main(argv=None):
         sys.stderr.write("netscope: only scan networks you own or are explicitly authorized to test\n")
 
     try:
-        if a.imp:
-            xml = open(a.imp, encoding="utf-8").read()
-        elif sys.stderr.isatty():
-            render, clear = progress.make_bar()
-            xml = scan.run_live(a.targets, a.profile, a.ports, a.nmap, render)
-            clear()
-        else:
-            xml = scan.run(a.targets, a.profile, a.ports, a.nmap)
+        hosts, findings = collect(a)
     except (RuntimeError, OSError) as e:
         sys.stderr.write(f"error: {e}\n")
         return 2
 
-    hosts, findings = analyze(xml)
     findings = [f for f in findings if ORDER[f.severity] >= ORDER[a.min]]
-
     color = not a.no_color and sys.stdout.isatty()
     sys.stdout.write(report.terminal(hosts, findings, color=color))
     if a.json:

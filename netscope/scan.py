@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import pty
 import re
@@ -118,3 +119,20 @@ def local_networks():
         if len(parts) >= 4:
             nets.append((parts[1], parts[3]))
     return nets
+
+
+def default_network():
+    try:
+        out = subprocess.run(["ip", "-o", "-4", "route", "show", "default"],
+                             capture_output=True, text=True).stdout
+    except OSError:
+        return None
+    m = re.search(r"\bdev (\S+)", out)
+    dev = m.group(1) if m else None
+    for iface, cidr in local_networks():
+        if iface == dev:
+            try:
+                return str(ipaddress.ip_interface(cidr).network)
+            except ValueError:
+                return None
+    return None
