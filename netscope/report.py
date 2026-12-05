@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 
 C = {
@@ -84,6 +86,51 @@ def to_json(findings):
     return json.dumps([f.__dict__ for f in findings], indent=2) + "\n"
 
 
+CSV_COLUMNS = [
+    "severity", "score", "host", "port", "proto", "service", "title", "cve",
+    "confidence", "kev", "public_exploit", "msf", "edb",
+]
+
+
+def to_csv(findings):
+    """One row per finding, for a spreadsheet or a ticket import."""
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(CSV_COLUMNS)
+    for f in findings:
+        writer.writerow([
+            f.severity, f.score, f.host, f.port, f.proto, f.service, f.title,
+            f.cve, f.confidence, "yes" if f.kev else "",
+            "yes" if f.exploit.get("public") else "", f.exploit.get("msf", ""),
+            f.exploit.get("edb", ""),
+        ])
+    return buf.getvalue()
+
+
+def changes(items, color=True):
+    """Render a scan-to-scan change list (`monitor.diff` output)."""
+    c = Palette(color)
+    marks = {"+": "high", "-": "low", "~": "medium"}
+    out = [c("bold", "scan diff") + c("dim", "   what changed between the two scans")]
+    if not items:
+        out.append(c("dim", "   no change"))
+        return "\n".join(out) + "\n"
+    counts = {}
+    for sign, _ in items:
+        counts[sign] = counts.get(sign, 0) + 1
+    summary = "   " + "    ".join(f"{counts.get(s, 0)} {name}"
+                                  for s, name in (("+", "added"), ("-", "removed"), ("~", "changed")))
+    out.append(c("dim", summary))
+    for sign, msg in items:
+        out.append(f"   {c(marks.get(sign, 'dim'), sign)} {msg}")
+    return "\n".join(out) + "\n"
+
+
+def _cell(value):
+    """Make a string safe inside a Markdown table cell."""
+    return str(value).replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+
+
 def to_md(hosts, findings):
     b = _buckets(findings)
     nports = sum(len(h.services) for h in hosts)
@@ -113,8 +160,8 @@ def to_md(hosts, findings):
                 ex.append("edb " + f.exploit["edb"])
             if f.kev:
                 ex.append("KEV")
-            lines.append(f"| {f.severity} | {f.score} | {f.proto}/{f.port} | {f.service} | "
-                         f"{f.title} | {f.cve or '-'} | {', '.join(ex) or '-'} |")
+            lines.append(f"| {f.severity} | {f.score} | {f.proto}/{f.port} | {_cell(f.service)} | "
+                         f"{_cell(f.title)} | {f.cve or '-'} | {', '.join(ex) or '-'} |")
         lines.append("")
         for f in hf:
             if f.howto:

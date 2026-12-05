@@ -8,6 +8,13 @@ def snapshot(hosts, findings):
 
 
 def diff(old, new):
+    """Return (sign, message) changes between two snapshots.
+
+    ``+`` new host/port/finding, ``-`` removed, ``~`` a finding whose severity
+    changed.  Severity changes were invisible while the diff compared only the
+    set of keys, so a finding that escalated from medium to critical between
+    two runs read as "no change".
+    """
     lines = []
     oh, nh = set(old["hosts"]), set(new["hosts"])
     for ip in sorted(nh - oh):
@@ -26,4 +33,8 @@ def diff(old, new):
     for key in sorted(set(of) - set(nf)):
         host, port, label = key
         lines.append(("-", f"gone [{of[key]}] {label}  on {host} tcp/{port}"))
+    for key in sorted(set(of) & set(nf)):
+        if of[key] != nf[key]:
+            host, port, label = key
+            lines.append(("~", f"severity {of[key]} -> {nf[key]} {label}  on {host} tcp/{port}"))
     return lines
