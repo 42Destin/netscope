@@ -43,18 +43,20 @@ netscope 192.168.56.0/24 --msf               # open Metasploit with the checks s
 
 ```bash
 git clone https://github.com/42Destin/netscope && cd netscope
-pip install .
+./install.sh
 ```
 
-No Python dependencies. `nmap` is needed to scan; without it you can still analyze an existing scan with `--import`.
+That's it — now type `netscope` from anywhere and the menu opens. No Python dependencies; `nmap` is needed to scan. (The installer just drops a small launcher in `~/.local/bin`; there is nothing to uninstall but that one file.)
 
 ## Usage
 
-Run it with no target for a simple interactive menu — no flags to learn. You scan (your network or a target you type), read the report, then choose to **confirm** the findings (safe detection) or **exploit** (opens Metasploit, staged and ready):
+Just run:
 
 ```bash
-netscope          # or: netscope -i
+netscope
 ```
+
+It opens a simple menu — no flags to learn. You scan (your network or a target you type), read the report, then choose to **confirm** the findings (safe detection) or **exploit** (opens Metasploit, staged and ready).
 
 Everything below is also available as a flag for scripting and deeper control (profiles, watch mode, exports), but the menu covers the core scan → confirm → exploit loop.
 
