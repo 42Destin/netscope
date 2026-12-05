@@ -122,10 +122,14 @@ def watch_loop(a):
 
 
 def do_exploit(findings):
+    staged = [f for f in findings if f.exploit.get("msf")]
+    if not staged:
+        sys.stdout.write("\n" + exploit.plan(findings))
+        return
     if scan.available("msfconsole"):
         fd, path = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
         os.close(fd)
-        write_resource(findings, path)
+        write_resource(staged, path)
         launch_msf(path)
     else:
         sys.stdout.write("\n" + exploit.plan(findings))
