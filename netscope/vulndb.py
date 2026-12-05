@@ -62,5 +62,6 @@ def correlate(host, service, db):
             howto=e.get("howto", ""),
             refs=e.get("refs", []),
             nse=e.get("nse", ""),
+            manual=e.get("manual", ""),
         ))
     return found

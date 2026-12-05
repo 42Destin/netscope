@@ -16,7 +16,7 @@
 
 - **Maps services to known vulnerabilities.** Each detected product and version is matched against a curated knowledge base of real CVEs, with proper version-range matching so an unaffected version is not flagged.
 - **Ranks by exploitability, not just CVSS.** The score folds in whether a public exploit or Metasploit module exists, whether the flaw is in the CISA Known Exploited catalogue, and whether it is remote and unauthenticated.
-- **Tells you how to use each finding.** Every result carries a short how-to, the Metasploit module and Exploit-DB id when there is one, and the NVD reference.
+- **Tells you how to use each finding.** `--exploit` prints a step-by-step guide per finding — what it is, how to confirm it, each Metasploit command and what it does — and, when Metasploit can't do it on its own, the same flaw done by hand.
 - **Flags exposures, not only CVEs.** Cleartext and often-misconfigured services (telnet, FTP, SMB, Redis, RDP, VNC, MongoDB) are reported with the first checks to run.
 - **Separates confirmed from possible.** Version-matched findings are marked `likely`; version-less matches are `possible`, so the report never overstates certainty.
 
@@ -32,7 +32,7 @@ This is a tool for **authorized** work only: your own networks, a home lab, CTF 
 
 ```bash
 netscope 192.168.56.0/24 --verify           # prove which findings are real, safely
-netscope 192.168.56.0/24 -x                  # print the exploitation commands to run yourself
+netscope 192.168.56.0/24 -x                  # step-by-step guide, incl. the by-hand method if Metasploit can't
 netscope 192.168.56.0/24 --rc engage.rc      # then: msfconsole -r engage.rc  (after you review it)
 netscope 192.168.56.0/24 --msf               # open Metasploit with the checks staged, interactive
 ```
@@ -77,7 +77,7 @@ netscope [options] <target ...>
  --watch [SECONDS]   re-scan on an interval and report what changed (default 300s)
  --min SEV           hide findings below low | medium | high | critical
  --verify            confirm findings with nmap safe detection scripts (no exploitation)
- -x, --exploit       print an exploitation plan (Metasploit modules + commands) to run yourself
+ -x, --exploit       print a step-by-step exploitation guide (what each command does)
  --rc FILE           write a Metasploit resource script (staged with 'check', 'run' commented out)
  --msf               open Metasploit with the findings staged as checks (you type 'run' to exploit)
  --json FILE         write findings as JSON

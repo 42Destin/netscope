@@ -122,17 +122,17 @@ def watch_loop(a):
 
 
 def do_exploit(findings):
+    sys.stdout.write("\n" + exploit.guide(findings))
     staged = [f for f in findings if f.exploit.get("msf")]
     if not staged:
-        sys.stdout.write("\n" + exploit.plan(findings))
         return
-    if scan.available("msfconsole"):
+    if not scan.available("msfconsole"):
+        return
+    if (menu.ask("open Metasploit now and do steps 1-4 for you? [y/N] ") or "").lower() in ("y", "yes", "o", "oui"):
         fd, path = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
         os.close(fd)
         write_resource(staged, path)
         launch_msf(path)
-    else:
-        sys.stdout.write("\n" + exploit.plan(findings))
 
 
 def _show(hosts, findings, a, color):
@@ -249,7 +249,7 @@ def main(argv=None):
     if a.verify:
         run_verify(a, findings, color)
     if a.exploit:
-        sys.stdout.write("\n" + exploit.plan(findings))
+        sys.stdout.write("\n" + exploit.guide(findings))
     if a.rc:
         write_resource(findings, a.rc)
         sys.stderr.write(f"netscope: wrote Metasploit resource script to {a.rc} (review before running)\n")
