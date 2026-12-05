@@ -34,7 +34,10 @@ This is a tool for **authorized** work only: your own networks, a home lab, CTF 
 netscope 192.168.56.0/24 --verify           # prove which findings are real, safely
 netscope 192.168.56.0/24 -x                  # print the exploitation commands to run yourself
 netscope 192.168.56.0/24 --rc engage.rc      # then: msfconsole -r engage.rc  (after you review it)
+netscope 192.168.56.0/24 --msf               # open Metasploit with the checks staged, interactive
 ```
+
+`--msf` (and option 4 in the menu) launches `msfconsole` with every module loaded and `check`'d, and drops you at the console. It runs the non-destructive checks only; exploiting is one `run` away, typed by you. netscope never fires an exploit on its own.
 
 ## Install
 
@@ -74,6 +77,7 @@ netscope [options] <target ...>
  --verify            confirm findings with nmap safe detection scripts (no exploitation)
  -x, --exploit       print an exploitation plan (Metasploit modules + commands) to run yourself
  --rc FILE           write a Metasploit resource script (staged with 'check', 'run' commented out)
+ --msf               open Metasploit with the findings staged as checks (you type 'run' to exploit)
  --json FILE         write findings as JSON
  --md FILE           write a Markdown report
  --print-cmd         print the nmap command that would run, and exit

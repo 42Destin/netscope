@@ -1,5 +1,8 @@
 import argparse
+import os
+import subprocess
 import sys
+import tempfile
 import time
 
 from . import exploit, menu, monitor, parse, progress, rank, report, scan, verify, vulndb
@@ -29,6 +32,22 @@ def _verify_progress():
     return vp
 
 
+def launch_msf(path):
+    if not scan.available("msfconsole"):
+        sys.stderr.write(f"msfconsole not found; install Metasploit, then run: msfconsole -r {path}\n")
+        return
+    sys.stderr.write("netscope: opening Metasploit with the staged checks — type 'run' to exploit a module\n")
+    try:
+        subprocess.run(["msfconsole", "-q", "-r", path])
+    except OSError as e:
+        sys.stderr.write(f"error launching msfconsole: {e}\n")
+
+
+def write_resource(findings, path):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(exploit.resource(findings))
+
+
 def run_verify(a, findings, color):
     try:
         results = verify.verify(findings, a.nmap, _verify_progress())
@@ -46,6 +65,7 @@ def post_scan_menu(a, findings, color):
         print("  1) verify findings    (safe nmap detection, no exploitation)")
         print("  2) exploitation plan  (commands to run yourself)")
         print("  3) write Metasploit resource script (.rc)")
+        print("  4) open Metasploit now  (runs the safe checks; you type 'run' to exploit)")
         print("  q) done")
         try:
             ch = input("> ").strip()
@@ -64,8 +84,20 @@ def post_scan_menu(a, findings, color):
             except (EOFError, KeyboardInterrupt):
                 print()
                 continue
-            open(path, "w", encoding="utf-8").write(exploit.resource(findings))
+            write_resource(findings, path)
             print(f"wrote {path} — review it, then: msfconsole -r {path}")
+            try:
+                go = input("open it in Metasploit now? runs the safe checks only [y/N] ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                continue
+            if go in ("y", "yes", "o", "oui"):
+                launch_msf(path)
+        elif ch == "4":
+            fd, path = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
+            os.close(fd)
+            write_resource(findings, path)
+            launch_msf(path)
 
 
 def collect(a, live=True):
@@ -146,6 +178,8 @@ def main(argv=None):
     ap.add_argument("-x", "--exploit", action="store_true",
                     help="print an exploitation plan (Metasploit modules and commands) for you to run")
     ap.add_argument("--rc", metavar="FILE", help="write a Metasploit resource script (staged with 'check')")
+    ap.add_argument("--msf", action="store_true",
+                    help="open Metasploit with the findings staged as non-destructive checks (you run the exploits)")
     ap.add_argument("--json", metavar="FILE", help="write findings as JSON")
     ap.add_argument("--md", metavar="FILE", help="write a markdown report")
     ap.add_argument("--nmap", default="nmap", help="path to the nmap binary")
@@ -205,14 +239,21 @@ def main(argv=None):
     if a.exploit:
         sys.stdout.write("\n" + exploit.plan(findings))
     if a.rc:
-        open(a.rc, "w", encoding="utf-8").write(exploit.resource(findings))
+        write_resource(findings, a.rc)
         sys.stderr.write(f"netscope: wrote Metasploit resource script to {a.rc} (review before running)\n")
+    if a.msf:
+        rc = a.rc
+        if not rc:
+            fd, rc = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
+            os.close(fd)
+            write_resource(findings, rc)
+        launch_msf(rc)
     if a.json:
         open(a.json, "w", encoding="utf-8").write(report.to_json(findings))
     if a.md:
         open(a.md, "w", encoding="utf-8").write(report.to_md(hosts, findings))
 
-    if from_menu and not (a.verify or a.exploit or a.rc):
+    if from_menu and not (a.verify or a.exploit or a.rc or a.msf):
         post_scan_menu(a, findings, color)
     return 0
 
