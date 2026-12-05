@@ -41,5 +41,6 @@ class Finding:
     howto: str
     refs: list
     cve: str = ""
+    nse: str = ""
     score: int = 0
     severity: str = "low"

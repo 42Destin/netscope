@@ -26,7 +26,15 @@ Output is a colored terminal report, JSON, or a Markdown report for a write-up.
 
 This is a tool for **authorized** work only: your own networks, a home lab, CTF ranges, or an engagement you have written permission for. Scanning or probing systems you do not own or have permission to test is illegal in most countries.
 
-`netscope` **reports** attack surface and points at public references. It does not launch exploits, and it does not touch the target beyond the scan itself — there is deliberately no "clean up logs" or anti-forensics feature, because destroying a target's logs is both illegal and the opposite of what real assessment work does.
+`netscope` **reports** attack surface and prepares the next step for you; it never exploits on its own. `--verify` runs nmap's safe detection scripts (which confirm a flaw without opening a shell), and `--exploit` / `--rc` write out the Metasploit commands and a resource script for *you* to review and run. The resource script stages every module with a non-destructive `check` and leaves `run` commented out, so nothing fires unless you choose to. There is deliberately no auto-exploitation and no "clean up logs" / anti-forensics feature: a tool that pops boxes or destroys a target's logs on its own is both illegal off your own network and the opposite of real assessment work.
+
+### Acting on a finding
+
+```bash
+netscope 192.168.56.0/24 --verify           # prove which findings are real, safely
+netscope 192.168.56.0/24 -x                  # print the exploitation commands to run yourself
+netscope 192.168.56.0/24 --rc engage.rc      # then: msfconsole -r engage.rc  (after you review it)
+```
 
 ## Install
 
@@ -63,6 +71,9 @@ netscope [options] <target ...>
  --auto              auto-detect your network, sweep it, scan the live hosts
  --watch [SECONDS]   re-scan on an interval and report what changed (default 300s)
  --min SEV           hide findings below low | medium | high | critical
+ --verify            confirm findings with nmap safe detection scripts (no exploitation)
+ -x, --exploit       print an exploitation plan (Metasploit modules + commands) to run yourself
+ --rc FILE           write a Metasploit resource script (staged with 'check', 'run' commented out)
  --json FILE         write findings as JSON
  --md FILE           write a Markdown report
  --print-cmd         print the nmap command that would run, and exit

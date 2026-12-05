@@ -2,7 +2,7 @@ import argparse
 import sys
 import time
 
-from . import menu, monitor, parse, progress, rank, report, scan, vulndb
+from . import exploit, menu, monitor, parse, progress, rank, report, scan, verify, vulndb
 
 ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
@@ -92,6 +92,11 @@ def main(argv=None):
     ap.add_argument("--watch", nargs="?", type=int, const=300, metavar="SECONDS",
                     help="re-scan on an interval and report what changed (default 300s)")
     ap.add_argument("--min", choices=list(ORDER), default="low", help="hide findings below this severity")
+    ap.add_argument("--verify", action="store_true",
+                    help="confirm findings with nmap safe detection scripts (no exploitation)")
+    ap.add_argument("-x", "--exploit", action="store_true",
+                    help="print an exploitation plan (Metasploit modules and commands) for you to run")
+    ap.add_argument("--rc", metavar="FILE", help="write a Metasploit resource script (staged with 'check')")
     ap.add_argument("--json", metavar="FILE", help="write findings as JSON")
     ap.add_argument("--md", metavar="FILE", help="write a markdown report")
     ap.add_argument("--nmap", default="nmap", help="path to the nmap binary")
@@ -143,6 +148,25 @@ def main(argv=None):
     findings = [f for f in findings if ORDER[f.severity] >= ORDER[a.min]]
     color = not a.no_color and sys.stdout.isatty()
     sys.stdout.write(report.terminal(hosts, findings, color=color))
+
+    if a.verify:
+        vp = None
+        if sys.stderr.isatty():
+            def vp(i, n, f):
+                sys.stderr.write(f"\r  verifying {i}/{n} ...".ljust(40))
+                sys.stderr.flush()
+        try:
+            results = verify.verify(findings, a.nmap, vp)
+            if sys.stderr.isatty():
+                sys.stderr.write("\r" + " " * 40 + "\r")
+            sys.stdout.write(report.verification(results, color))
+        except RuntimeError as e:
+            sys.stderr.write(f"error: {e}\n")
+    if a.exploit:
+        sys.stdout.write("\n" + exploit.plan(findings))
+    if a.rc:
+        open(a.rc, "w", encoding="utf-8").write(exploit.resource(findings))
+        sys.stderr.write(f"netscope: wrote Metasploit resource script to {a.rc} (review before running)\n")
     if a.json:
         open(a.json, "w", encoding="utf-8").write(report.to_json(findings))
     if a.md:

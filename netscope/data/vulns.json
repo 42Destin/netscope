@@ -11,7 +11,10 @@
     "msf": "exploit/unix/ftp/vsftpd_234_backdoor",
     "edb": "17491",
     "howto": "Log in with a username ending in ':)' to trigger the backdoor, then connect to the root shell that opens on tcp/6200. Metasploit automates both steps.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2011-2523"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2011-2523"
+    ],
+    "nse": "ftp-vsftpd-backdoor"
   },
   {
     "product": "openssh",
@@ -25,7 +28,9 @@
     "msf": "auxiliary/scanner/ssh/ssh_enumusers",
     "edb": "45233",
     "howto": "Malformed auth packets reveal valid usernames by timing/response differences. Enumerate users, then feed the valid list into a controlled password spray.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2018-15473"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2018-15473"
+    ]
   },
   {
     "product": "proftpd",
@@ -39,7 +44,10 @@
     "msf": "exploit/unix/ftp/proftpd_modcopy_exec",
     "edb": "36803",
     "howto": "The SITE CPFR/CPTO commands let an unauthenticated user copy files into a web root and drop a webshell. Requires a writable, web-served path.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2015-3306"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2015-3306"
+    ],
+    "nse": "ftp-proftpd-backdoor"
   },
   {
     "product": "samba",
@@ -53,7 +61,9 @@
     "msf": "exploit/multi/samba/usermap_script",
     "edb": "16320",
     "howto": "With 'username map script' set, shell metacharacters in the SMB username are executed on the server. Metasploit opens a shell with no authentication.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2007-2447"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2007-2447"
+    ]
   },
   {
     "product": "samba",
@@ -67,7 +77,9 @@
     "msf": "exploit/linux/samba/is_known_pipename",
     "edb": "42060",
     "howto": "Upload a shared library to a writable share, then load it via a crafted named pipe path to run code as the smbd user. Needs a writable share.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2017-7494"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2017-7494"
+    ]
   },
   {
     "product": "apache",
@@ -81,7 +93,10 @@
     "msf": "auxiliary/scanner/http/apache_normalize_path",
     "edb": "50383",
     "howto": "Encoded ../ traversal reads files outside the doc root; with mod_cgi enabled it becomes RCE. Confirm with a traversal to /etc/passwd before escalating.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2021-41773"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2021-41773"
+    ],
+    "nse": "http-vuln-cve2021-41773"
   },
   {
     "product": "apache",
@@ -95,7 +110,10 @@
     "msf": "auxiliary/scanner/http/apache_normalize_path",
     "edb": "50406",
     "howto": "Double-encoded traversal bypassing the 2.4.49 fix; RCE via mod_cgi. Same workflow as CVE-2021-41773 with the updated payload.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2021-42013"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2021-42013"
+    ],
+    "nse": "http-vuln-cve2021-42013"
   },
   {
     "product": "openssl",
@@ -109,7 +127,10 @@
     "msf": "auxiliary/scanner/ssl/openssl_heartbleed",
     "edb": "32745",
     "howto": "A malformed TLS heartbeat leaks up to 64KB of process memory per request, often including keys and session data. Repeat to harvest; confirm before relying on any leaked secret.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2014-0160"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2014-0160"
+    ],
+    "nse": "ssl-heartbleed"
   },
   {
     "product": "exim",
@@ -123,7 +144,9 @@
     "msf": "exploit/linux/smtp/exim4_deliver_message",
     "edb": "46996",
     "howto": "A crafted RCPT TO address is passed to expand_string and executed as root. Local and remote variants exist; the remote path may need specific conditions.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2019-10149"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2019-10149"
+    ]
   },
   {
     "product": "webmin",
@@ -137,7 +160,9 @@
     "msf": "exploit/linux/http/webmin_backdoor",
     "edb": "47293",
     "howto": "A backdoored password-reset handler runs attacker input as root when password change is enabled. Hit /password_change.cgi with the crafted old parameter.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2019-15107"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2019-15107"
+    ]
   },
   {
     "product": "unrealircd",
@@ -151,7 +176,10 @@
     "msf": "exploit/unix/irc/unreal_ircd_3281_backdoor",
     "edb": "16922",
     "howto": "A trojaned release runs any command following the AB; token sent to the IRC port. Metasploit opens a shell directly.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2010-2075"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2010-2075"
+    ],
+    "nse": "irc-unrealircd-backdoor"
   },
   {
     "product": "nginx",
@@ -165,7 +193,9 @@
     "msf": "exploit/linux/http/nginx_chunked_size",
     "edb": "25775",
     "howto": "A negative chunk size overflows a stack buffer. Exploitation depends on the build and mitigations; verify with a crash before weaponizing.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2013-2028"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2013-2028"
+    ]
   },
   {
     "product": "php",
@@ -179,7 +209,9 @@
     "msf": "exploit/multi/http/php_cgi_arg_injection",
     "edb": "18836",
     "howto": "When PHP runs as CGI, a query string like ?-d allow_url_include=1 injects php.ini directives, enabling code execution via a data:// or php://input body.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2012-1823"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2012-1823"
+    ]
   },
   {
     "product": "mysql",
@@ -193,7 +225,9 @@
     "msf": "auxiliary/scanner/mysql/mysql_authbypass_hashdump",
     "edb": "19092",
     "howto": "On affected builds a memcmp quirk lets a wrong password authenticate about 1 in 256 tries. Retry a known user to get in, then dump password hashes.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2012-2122"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2012-2122"
+    ]
   },
   {
     "product": "elasticsearch",
@@ -207,7 +241,9 @@
     "msf": "exploit/multi/elasticsearch/script_mvel_rce",
     "edb": "33370",
     "howto": "Dynamic scripting is on by default; a search with an MVEL script field runs code as the service user. Confirm scripting is enabled via a benign expression first.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2014-3120"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2014-3120"
+    ]
   },
   {
     "product": "distccd",
@@ -221,6 +257,9 @@
     "msf": "exploit/unix/misc/distcc_exec",
     "edb": "9915",
     "howto": "distcc passes compile jobs without authentication, letting a client run arbitrary commands on the daemon host. Metasploit exploits it directly.",
-    "refs": ["https://nvd.nist.gov/vuln/detail/CVE-2004-2687"]
+    "refs": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2004-2687"
+    ],
+    "nse": "distcc-cve2004-2687"
   }
 ]

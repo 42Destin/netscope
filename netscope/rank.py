@@ -2,29 +2,29 @@ from .model import Finding
 
 CLEARTEXT = {
     "telnet": ("Telnet exposed (cleartext credentials)", 7.5,
-               "Credentials and session data travel unencrypted. Sniff the segment (tcpdump/wireshark) to confirm, and recommend disabling in favour of SSH."),
+               "Credentials and session data travel unencrypted. Sniff the segment (tcpdump/wireshark) to confirm, and recommend disabling in favour of SSH.", ""),
     "ftp": ("FTP exposed (cleartext, check anonymous)", 5.0,
-            "FTP sends credentials in clear. Test anonymous login (anonymous:anonymous) and capture traffic to confirm exposure."),
+            "FTP sends credentials in clear. Test anonymous login (anonymous:anonymous) and capture traffic to confirm exposure.", "ftp-anon"),
     "http": ("HTTP served without TLS", 3.5,
-             "Traffic is unencrypted. Enumerate paths with ffuf/gobuster and look for admin panels or default credentials."),
+             "Traffic is unencrypted. Enumerate paths with ffuf/gobuster and look for admin panels or default credentials.", ""),
     "rlogin": ("rlogin exposed", 7.0,
-               "Legacy trust-based remote login, frequently abusable. Should be disabled."),
+               "Legacy trust-based remote login, frequently abusable. Should be disabled.", ""),
     "rsh": ("rsh exposed", 7.0,
-            "Legacy remote shell with weak host-based trust. Should be disabled."),
+            "Legacy remote shell with weak host-based trust. Should be disabled.", ""),
     "vnc": ("VNC exposed", 6.5,
-            "Remote desktop. Test for missing or weak authentication and known VNC auth bypasses."),
+            "Remote desktop. Test for missing or weak authentication and known VNC auth bypasses.", ""),
     "ms-wbt-server": ("RDP exposed", 5.5,
-                      "Check for Network Level Authentication, weak credentials and BlueKeep (CVE-2019-0708) on old Windows."),
+                      "Check for Network Level Authentication, weak credentials and BlueKeep (CVE-2019-0708) on old Windows.", ""),
     "microsoft-ds": ("SMB exposed", 5.5,
-                     "Enumerate shares (smbclient -L //<ip>), check for SMBv1 and MS17-010 / EternalBlue (nmap --script smb-vuln-ms17-010)."),
+                     "Enumerate shares (smbclient -L //<ip>), check for SMBv1 and MS17-010 / EternalBlue.", "smb-vuln-ms17-010"),
     "netbios-ssn": ("SMB/NetBIOS exposed", 5.0,
-                    "Enumerate with enum4linux and smbclient; check null sessions and SMBv1."),
+                    "Enumerate with enum4linux and smbclient; check null sessions and SMBv1.", "smb-vuln-ms17-010"),
     "redis": ("Redis exposed", 7.0,
-              "If unauthenticated, Redis config writes lead to RCE. Confirm with redis-cli -h <ip> ping, then check CONFIG GET dir."),
+              "If unauthenticated, Redis config writes lead to RCE. Confirm with redis-cli -h <ip> ping, then check CONFIG GET dir.", ""),
     "mongodb": ("MongoDB exposed", 6.5,
-                "Often unauthenticated. Connect with mongosh and list databases to confirm data exposure."),
+                "Often unauthenticated. Connect with mongosh and list databases to confirm data exposure.", ""),
     "memcached": ("Memcached exposed", 5.5,
-                  "Abusable for reflection/amplification and cache disclosure. Confirm with memcached stats over the exposed port."),
+                  "Abusable for reflection/amplification and cache disclosure. Confirm with memcached stats over the exposed port.", ""),
 }
 
 
@@ -32,11 +32,11 @@ def exposure(host, service):
     key = service.name.lower()
     if key not in CLEARTEXT:
         return []
-    title, cvss, howto = CLEARTEXT[key]
+    title, cvss, howto, nse = CLEARTEXT[key]
     return [Finding(
         host=host.ip, port=service.port, proto=service.proto, service=service.banner(),
         title=title, cve="", cvss=cvss, access="remote", confidence="exposure", kev=False,
-        exploit={"public": False, "msf": "", "edb": ""}, howto=howto, refs=[],
+        exploit={"public": False, "msf": "", "edb": ""}, howto=howto, refs=[], nse=nse,
     )]
 
 

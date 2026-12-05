@@ -66,6 +66,20 @@ def terminal(hosts, findings, color=True):
     return "\n".join(out).rstrip() + "\n"
 
 
+def verification(results, color=True):
+    c = Palette(color)
+    out = ["", c("bold", "verification") + c("dim", "   nmap safe detection scripts")]
+    if not results:
+        out.append(c("dim", "   no finding had a detection script to run"))
+        return "\n".join(out) + "\n"
+    mark = {"VULNERABLE": "critical", "not vulnerable": "low", "unknown": "dim"}
+    for f, verdict in results:
+        col = mark.get(verdict, "dim")
+        loc = f"{f.host} tcp/{f.port}  ({f.nse})"
+        out.append(f"   {c(col, '[' + verdict + ']')} {c('white', f.title)}   {c('dim', loc)}")
+    return "\n".join(out) + "\n"
+
+
 def to_json(findings):
     return json.dumps([f.__dict__ for f in findings], indent=2) + "\n"
 

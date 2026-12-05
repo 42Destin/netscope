@@ -61,5 +61,6 @@ def correlate(host, service, db):
             exploit={"public": e.get("public", False), "msf": e.get("msf", ""), "edb": e.get("edb", "")},
             howto=e.get("howto", ""),
             refs=e.get("refs", []),
+            nse=e.get("nse", ""),
         ))
     return found
