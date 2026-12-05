@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from importlib import resources
 
 from . import exploit, menu, monitor, parse, progress, rank, report, scan, verify, vulndb
 
@@ -20,84 +21,6 @@ def analyze(xml):
             findings += rank.exposure(h, s)
     rank.enrich(findings)
     return hosts, findings
-
-
-def _verify_progress():
-    if not sys.stderr.isatty():
-        return None
-
-    def vp(i, n, f):
-        sys.stderr.write(f"\r  verifying {i}/{n} ...".ljust(40))
-        sys.stderr.flush()
-    return vp
-
-
-def launch_msf(path):
-    if not scan.available("msfconsole"):
-        sys.stderr.write(f"msfconsole not found; install Metasploit, then run: msfconsole -r {path}\n")
-        return
-    sys.stderr.write("netscope: opening Metasploit with the staged checks — type 'run' to exploit a module\n")
-    try:
-        subprocess.run(["msfconsole", "-q", "-r", path])
-    except OSError as e:
-        sys.stderr.write(f"error launching msfconsole: {e}\n")
-
-
-def write_resource(findings, path):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(exploit.resource(findings))
-
-
-def run_verify(a, findings, color):
-    try:
-        results = verify.verify(findings, a.nmap, _verify_progress())
-        if sys.stderr.isatty():
-            sys.stderr.write("\r" + " " * 40 + "\r")
-        sys.stdout.write(report.verification(results, color))
-    except RuntimeError as e:
-        sys.stderr.write(f"error: {e}\n")
-
-
-def post_scan_menu(a, findings, color):
-    while True:
-        print()
-        print("next:")
-        print("  1) verify findings    (safe nmap detection, no exploitation)")
-        print("  2) exploitation plan  (commands to run yourself)")
-        print("  3) write Metasploit resource script (.rc)")
-        print("  4) open Metasploit now  (runs the safe checks; you type 'run' to exploit)")
-        print("  q) done")
-        try:
-            ch = input("> ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return
-        if ch in ("", "q", "Q"):
-            return
-        if ch == "1":
-            run_verify(a, findings, color)
-        elif ch == "2":
-            sys.stdout.write("\n" + exploit.plan(findings))
-        elif ch == "3":
-            try:
-                path = input("file [netscope.rc]: ").strip() or "netscope.rc"
-            except (EOFError, KeyboardInterrupt):
-                print()
-                continue
-            write_resource(findings, path)
-            print(f"wrote {path} — review it, then: msfconsole -r {path}")
-            try:
-                go = input("open it in Metasploit now? runs the safe checks only [y/N] ").strip().lower()
-            except (EOFError, KeyboardInterrupt):
-                print()
-                continue
-            if go in ("y", "yes", "o", "oui"):
-                launch_msf(path)
-        elif ch == "4":
-            fd, path = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
-            os.close(fd)
-            write_resource(findings, path)
-            launch_msf(path)
 
 
 def collect(a, live=True):
@@ -118,19 +41,60 @@ def auto_resolve(net, nmap):
     return ips or [net]
 
 
+def _verify_progress():
+    if not sys.stderr.isatty():
+        return None
+
+    def vp(i, n, f):
+        sys.stderr.write(f"\r  verifying {i}/{n} ...".ljust(40))
+        sys.stderr.flush()
+    return vp
+
+
+def run_verify(a, findings, color):
+    try:
+        results = verify.verify(findings, a.nmap, _verify_progress())
+        if sys.stderr.isatty():
+            sys.stderr.write("\r" + " " * 40 + "\r")
+        sys.stdout.write(report.verification(results, color))
+    except RuntimeError as e:
+        sys.stderr.write(f"error: {e}\n")
+
+
+def write_resource(findings, path):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(exploit.resource(findings))
+
+
+def launch_msf(path):
+    if not scan.available("msfconsole"):
+        sys.stderr.write(f"msfconsole not found; install Metasploit, then run: msfconsole -r {path}\n")
+        return
+    sys.stderr.write("netscope: opening Metasploit with the staged checks — type 'run' to exploit a module\n")
+    try:
+        subprocess.run(["msfconsole", "-q", "-r", path])
+    except OSError as e:
+        sys.stderr.write(f"error launching msfconsole: {e}\n")
+
+
 def watch_loop(a):
-    net = None if a.targets else scan.default_network()
-    if not a.targets and not net:
+    net, fixed = None, None
+    if a.targets:
+        if len(a.targets) == 1 and "/" in a.targets[0]:
+            net = a.targets[0]
+        else:
+            fixed = list(a.targets)
+    else:
+        net = scan.default_network()
+    if not net and not fixed:
         sys.stderr.write("error: could not detect a local network; pass a target with --watch\n")
         return 2
-    label = net or " ".join(a.targets)
-    sys.stderr.write(f"netscope: watching {label} every {a.watch}s — scan only what you are authorized to\n")
+    sys.stderr.write(f"netscope: watching {net or ' '.join(fixed)} every {a.watch}s — scan only what you are authorized to\n")
     baseline = None
     try:
         while True:
             try:
-                if net:
-                    a.targets = auto_resolve(net, a.nmap)
+                a.targets = auto_resolve(net, a.nmap) if net else fixed
                 hosts, findings = collect(a, live=False)
             except (RuntimeError, OSError) as e:
                 sys.stderr.write(f"error: {e}\n")
@@ -156,6 +120,103 @@ def watch_loop(a):
     except KeyboardInterrupt:
         print("\nstopped")
         return 0
+
+
+def _example_xml():
+    with resources.files("netscope.data").joinpath("example.xml").open(encoding="utf-8") as f:
+        return f.read()
+
+
+def _show(hosts, findings, a, color):
+    shown = [f for f in findings if ORDER[f.severity] >= ORDER[a.min]]
+    sys.stdout.write(report.terminal(hosts, shown, color=color))
+    return shown
+
+
+def post_scan(a, hosts, findings, color):
+    while True:
+        print()
+        print("next:")
+        print("  1) verify findings       safe nmap detection, no exploitation")
+        print("  2) exploitation plan     the commands to run yourself")
+        print("  3) write Metasploit .rc  a resource script for later")
+        print("  4) open Metasploit now   staged checks; you type 'run' to exploit")
+        print("  5) filter by severity    show only what matters")
+        print("  6) save the report       JSON or Markdown file")
+        print("  7) show the report again")
+        print("  8) scan something else")
+        print("  q) quit")
+        ch = menu.ask("> ")
+        if ch in (None, "", "q", "Q"):
+            return "quit"
+        shown = [f for f in findings if ORDER[f.severity] >= ORDER[a.min]]
+        if ch == "1":
+            run_verify(a, shown, color)
+        elif ch == "2":
+            sys.stdout.write("\n" + exploit.plan(shown))
+        elif ch == "3":
+            path = menu.ask("  file [netscope.rc]: ", "netscope.rc")
+            if not path:
+                continue
+            write_resource(shown, path)
+            print(f"  wrote {path} — review it, then: msfconsole -r {path}")
+            if (menu.ask("  open it in Metasploit now? safe checks only [y/N] ") or "").lower() in ("y", "yes", "o", "oui"):
+                launch_msf(path)
+        elif ch == "4":
+            fd, path = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
+            os.close(fd)
+            write_resource(shown, path)
+            launch_msf(path)
+        elif ch == "5":
+            print("  show findings at or above:  1) low   2) medium   3) high   4) critical")
+            a.min = {"1": "low", "2": "medium", "3": "high", "4": "critical"}.get(menu.ask("  > ") or "", a.min)
+            _show(hosts, findings, a, color)
+        elif ch == "6":
+            print("  format:  1) JSON   2) Markdown")
+            fmt = menu.ask("  > ")
+            path = menu.ask("  file: ")
+            if not path:
+                continue
+            if fmt == "1":
+                open(path, "w", encoding="utf-8").write(report.to_json(shown))
+            elif fmt == "2":
+                open(path, "w", encoding="utf-8").write(report.to_md(hosts, shown))
+            else:
+                print("  cancelled")
+                continue
+            print(f"  wrote {path}")
+        elif ch == "7":
+            _show(hosts, findings, a, color)
+        elif ch == "8":
+            return "menu"
+
+
+def interactive_app(a):
+    while True:
+        m = menu.main_menu(a.nmap)
+        act = m["action"]
+        if act == "quit":
+            return 0
+        if act == "watch":
+            a.targets, a.watch = m["targets"], m["interval"]
+            return watch_loop(a)
+        try:
+            if act == "example":
+                hosts, findings = analyze(_example_xml())
+            elif act == "import":
+                a.imp = m["imp"]
+                hosts, findings = collect(a)
+            else:
+                a.targets, a.profile, a.imp = m["targets"], m["profile"], None
+                sys.stderr.write("netscope: only scan networks you own or are explicitly authorized to test\n")
+                hosts, findings = collect(a)
+        except (RuntimeError, OSError) as e:
+            sys.stderr.write(f"error: {e}\n")
+            continue
+        color = not a.no_color and sys.stdout.isatty()
+        _show(hosts, findings, a, color)
+        if post_scan(a, hosts, findings, color) == "quit":
+            return 0
 
 
 def main(argv=None):
@@ -184,7 +245,7 @@ def main(argv=None):
     ap.add_argument("--md", metavar="FILE", help="write a markdown report")
     ap.add_argument("--nmap", default="nmap", help="path to the nmap binary")
     ap.add_argument("--no-color", action="store_true")
-    ap.add_argument("-i", "--menu", action="store_true", help="interactive menu to choose what to scan")
+    ap.add_argument("-i", "--menu", action="store_true", help="interactive menu (no commands to learn)")
     ap.add_argument("--print-cmd", action="store_true", help="print the nmap command and exit")
     a = ap.parse_args(argv)
 
@@ -207,17 +268,8 @@ def main(argv=None):
             sys.stderr.write(f"error: {e}\n")
             return 2
 
-    from_menu = False
     if a.menu or (not a.imp and not a.targets and sys.stdin.isatty()):
-        sel = menu.run_menu(a.nmap)
-        if not sel:
-            return 0
-        mode, value, profile = sel
-        from_menu = True
-        if mode == "import":
-            a.imp = value
-        else:
-            a.targets, a.profile = value, profile
+        return interactive_app(a)
 
     if not a.imp and not a.targets:
         ap.error("give a target to scan, or --import a scan")
@@ -252,9 +304,6 @@ def main(argv=None):
         open(a.json, "w", encoding="utf-8").write(report.to_json(findings))
     if a.md:
         open(a.md, "w", encoding="utf-8").write(report.to_md(hosts, findings))
-
-    if from_menu and not (a.verify or a.exploit or a.rc or a.msf):
-        post_scan_menu(a, findings, color)
     return 0
 
 

@@ -18,4 +18,4 @@ netscope = "netscope.cli:main"
 packages = ["netscope", "netscope.data"]
 
 [tool.setuptools.package-data]
-"netscope.data" = ["*.json"]
+"netscope.data" = ["*.json", "*.xml"]
