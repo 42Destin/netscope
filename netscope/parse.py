@@ -3,6 +3,16 @@ import xml.etree.ElementTree as ET
 from .model import Host, Service
 
 
+def _address(host):
+    """Pick the address nmap reported, preferring IPv4 over IPv6."""
+    found = {}
+    for a in host.findall("address"):
+        kind = a.get("addrtype")
+        if kind in ("ipv4", "ipv6") and a.get("addr"):
+            found.setdefault(kind, a.get("addr"))
+    return found.get("ipv4") or found.get("ipv6") or ""
+
+
 def parse(xml_text):
     root = ET.fromstring(xml_text)
     hosts = []
@@ -10,10 +20,7 @@ def parse(xml_text):
         st = h.find("status")
         if st is not None and st.get("state") == "down":
             continue
-        ip = ""
-        for a in h.findall("address"):
-            if a.get("addrtype") in ("ipv4", "ipv6"):
-                ip = a.get("addr")
+        ip = _address(h)
         hn = ""
         hns = h.find("hostnames")
         if hns is not None:
@@ -27,7 +34,10 @@ def parse(xml_text):
                 state = p.find("state")
                 if state is None or state.get("state") != "open":
                     continue
-                s = Service(port=int(p.get("portid")), proto=p.get("protocol", "tcp"), state="open")
+                portid = (p.get("portid") or "").strip()
+                if not portid.isdigit():
+                    continue
+                s = Service(port=int(portid), proto=p.get("protocol", "tcp"), state="open")
                 svc = p.find("service")
                 if svc is not None:
                     s.name = svc.get("name", "")

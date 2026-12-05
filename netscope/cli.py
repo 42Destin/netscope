@@ -6,6 +6,7 @@ import tempfile
 import time
 
 from . import exploit, menu, monitor, parse, progress, rank, report, scan, verify, vulndb
+from . import __version__
 
 ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
@@ -22,9 +23,40 @@ def analyze(xml):
     return hosts, findings
 
 
+def analyze_file(path):
+    with open(path, encoding="utf-8") as f:
+        return analyze(f.read())
+
+
+def _write(path, text):
+    """Write a report file, reporting a bad path instead of raising."""
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    except OSError as e:
+        sys.stderr.write(f"error: cannot write {path}: {e}\n")
+        return False
+    return True
+
+
+def run_diff(old_path, new_path, color):
+    """Compare two saved nmap scans and print what changed between them."""
+    try:
+        old_hosts, old_findings = analyze_file(old_path)
+        new_hosts, new_findings = analyze_file(new_path)
+    except (OSError, ValueError) as e:
+        sys.stderr.write(f"error: {e}\n")
+        return 2
+    changes = monitor.diff(monitor.snapshot(old_hosts, old_findings),
+                           monitor.snapshot(new_hosts, new_findings))
+    sys.stdout.write(report.changes(changes, color=color))
+    return 0
+
+
 def collect(a, live=True):
     if a.imp:
-        xml = open(a.imp, encoding="utf-8").read()
+        with open(a.imp, encoding="utf-8") as f:
+            xml = f.read()
     elif live and sys.stderr.isatty():
         render, clear = progress.make_bar()
         xml = scan.run_live(a.targets, a.profile, a.ports, a.nmap, render)
@@ -61,8 +93,7 @@ def run_verify(a, findings, color):
 
 
 def write_resource(findings, path):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(exploit.resource(findings))
+    return _write(path, exploit.resource(findings))
 
 
 def launch_msf(path):
@@ -185,11 +216,15 @@ def main(argv=None):
     ap.add_argument("--ports", help="override ports, nmap -p syntax")
     ap.add_argument("--import", dest="imp", metavar="XML",
                     help="analyze an existing nmap -oX scan instead of scanning")
+    ap.add_argument("--diff", nargs=2, metavar=("OLD", "NEW"),
+                    help="compare two saved nmap scans and print what changed")
     ap.add_argument("--auto", action="store_true",
                     help="auto-detect your local network, find live hosts and scan them, no prompts")
     ap.add_argument("--watch", nargs="?", type=int, const=300, metavar="SECONDS",
                     help="re-scan on an interval and report what changed (default 300s)")
     ap.add_argument("--min", choices=list(ORDER), default="low", help="hide findings below this severity")
+    ap.add_argument("--fail-on", choices=list(ORDER), metavar="SEV",
+                    help="exit 1 when a finding at or above SEV is reported (for scripts and pipelines)")
     ap.add_argument("--verify", action="store_true",
                     help="confirm findings with nmap safe detection scripts (no exploitation)")
     ap.add_argument("-x", "--exploit", action="store_true",
@@ -199,17 +234,28 @@ def main(argv=None):
                     help="open Metasploit with the findings staged as non-destructive checks (you run the exploits)")
     ap.add_argument("--json", metavar="FILE", help="write findings as JSON")
     ap.add_argument("--md", metavar="FILE", help="write a markdown report")
+    ap.add_argument("--csv", metavar="FILE", help="write findings as CSV (one row per finding)")
     ap.add_argument("--nmap", default="nmap", help="path to the nmap binary")
     ap.add_argument("--no-color", action="store_true")
     ap.add_argument("-i", "--menu", action="store_true", help="interactive menu (no commands to learn)")
     ap.add_argument("--print-cmd", action="store_true", help="print the nmap command and exit")
+    ap.add_argument("-V", "--version", action="version", version=f"netscope {__version__}")
     a = ap.parse_args(argv)
 
+    color = not a.no_color and sys.stdout.isatty()
+
+    if a.diff:
+        return run_diff(a.diff[0], a.diff[1], color)
+
     if a.print_cmd:
+        if not a.targets:
+            ap.error("give a target to scan")
         print(" ".join(scan.command(a.targets, a.profile, a.ports, a.nmap)))
         return 0
 
     if a.watch is not None:
+        if a.imp:
+            ap.error("--watch rescans the network; analyze a saved scan with --import, not both")
         return watch_loop(a)
 
     if a.auto and not a.targets:
@@ -239,7 +285,6 @@ def main(argv=None):
         return 2
 
     findings = [f for f in findings if ORDER[f.severity] >= ORDER[a.min]]
-    color = not a.no_color and sys.stdout.isatty()
     sys.stdout.write(report.terminal(hosts, findings, color=color))
 
     if a.verify:
@@ -247,19 +292,28 @@ def main(argv=None):
     if a.exploit:
         sys.stdout.write("\n" + exploit.plan(findings))
     if a.rc:
-        write_resource(findings, a.rc)
+        if not _write(a.rc, exploit.resource(findings)):
+            return 2
         sys.stderr.write(f"netscope: wrote Metasploit resource script to {a.rc} (review before running)\n")
     if a.msf:
         rc = a.rc
         if not rc:
             fd, rc = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
             os.close(fd)
-            write_resource(findings, rc)
+            if not _write(rc, exploit.resource(findings)):
+                return 2
         launch_msf(rc)
-    if a.json:
-        open(a.json, "w", encoding="utf-8").write(report.to_json(findings))
-    if a.md:
-        open(a.md, "w", encoding="utf-8").write(report.to_md(hosts, findings))
+    for path, text in ((a.json, report.to_json(findings)),
+                       (a.md, report.to_md(hosts, findings)),
+                       (a.csv, report.to_csv(findings))):
+        if path and not _write(path, text):
+            return 2
+
+    if a.fail_on:
+        hits = [f for f in findings if ORDER[f.severity] >= ORDER[a.fail_on]]
+        if hits:
+            sys.stderr.write(f"netscope: {len(hits)} finding(s) at or above {a.fail_on}\n")
+            return 1
     return 0
 
 

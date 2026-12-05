@@ -73,18 +73,22 @@ netscope [options] <target ...>
  -p, --profile P     fast | top | full | stealth   (default fast)
  --ports SPEC        override ports (nmap -p syntax)
  --import XML        analyze an existing nmap -oX scan instead of scanning
+ --diff OLD NEW      compare two saved scans: what is new, what is gone, what changed
  --auto              auto-detect your network, sweep it, scan the live hosts
  --watch [SECONDS]   re-scan on an interval and report what changed (default 300s)
  --min SEV           hide findings below low | medium | high | critical
+ --fail-on SEV       exit 1 when a finding at or above SEV is reported (scripts, pipelines)
  --verify            confirm findings with nmap safe detection scripts (no exploitation)
  -x, --exploit       print an exploitation plan (Metasploit modules + commands) to run yourself
  --rc FILE           write a Metasploit resource script (staged with 'check', 'run' commented out)
  --msf               open Metasploit with the findings staged as checks (you type 'run' to exploit)
  --json FILE         write findings as JSON
  --md FILE           write a Markdown report
+ --csv FILE          write findings as CSV, one row per finding
  --print-cmd         print the nmap command that would run, and exit
  --nmap PATH         path to the nmap binary
  --no-color
+ -V, --version       print the version and exit
 ```
 
 Profiles: `fast` (top 1000 ports), `top` (top 100), `full` (all 65535), `stealth` (SYN scan, slow timing, low retries — needs root for `-sS`).
@@ -108,18 +112,48 @@ nmap -sV -oX scan.xml 192.168.56.0/24
 netscope --import scan.xml
 ```
 
+### What changed since last time
+
+`--diff` compares two saved scans without touching the network: new and gone hosts, ports that opened or closed, findings that appeared or disappeared, and findings whose severity moved (the knowledge base or a version-detection change can escalate one without the host changing).
+
+```bash
+netscope --diff last-week.xml today.xml
+```
+
+```
+scan diff   what changed between the two scans
+   1 added    0 removed    1 changed
+   + new host 192.168.56.120 (1 open ports)
+   ~ severity medium -> critical CVE-2012-2122  on 192.168.56.102 tcp/3306
+```
+
+### For scripts and reports
+
+`--csv` writes one row per finding (severity, score, host, port, service, CVE, confidence, exploit ids) for a spreadsheet or a ticket import; `--fail-on` turns a scan into a pass/fail check, so a pipeline can stop on a critical finding:
+
+```bash
+netscope --import today.xml --csv findings.csv
+netscope --import today.xml --fail-on high || echo "something worth acting on"
+```
+
+`--fail-on` exits `1` when a finding at or above the given severity is reported and `0` otherwise; the exit code is independent of `--min`, which only filters what is printed.
+
 ## How it works
 
 | File | Role |
 |---|---|
 | `scan.py` | builds and runs the nmap command per profile; `--print-cmd` to inspect it |
 | `parse.py` | parses nmap XML into a host / service / version model |
-| `vulndb.py` | version-range matching of services against the CVE knowledge base |
+| `version.py` | parses a version string and answers range questions (`1.0.1f`, `3.0`, `4.7p1`) |
+| `vulndb.py` | matches services against the CVE knowledge base, using the banner *and* each CPE version |
 | `rank.py` | exposure rules plus the exploitability score and severity buckets |
-| `report.py` | terminal, JSON and Markdown output |
+| `monitor.py` | snapshots a scan and diffs two of them for `--watch` and `--diff` |
+| `report.py` | terminal, JSON, Markdown and CSV output |
 | `data/vulns.json` | the curated service-to-CVE knowledge base |
 
 The score is `cvss x 7`, plus points for a public exploit, a Metasploit module, CISA-KEV listing, and remote/unauthenticated access, discounted when the match is only `possible`. It is a triage order, not a guarantee — always confirm a finding before relying on it.
+
+A version is compared against a knowledge-base spec component by component, so letter revisions count (`1.0.1g` is *after* the vulnerable `1.0.1 - 1.0.1f` range) and a short spelling pads with zeros (`3.0` is inside `3.0.0 - 3.0.25`). The comparison runs against the service banner and against each CPE separately, because nmap often reports a library version only in the CPE (`cpe:/a:openssl:openssl:1.0.1f` on an Apache service — the OpenSSL version belongs to that CPE, not to Apache's banner).
 
 ## Knowledge base
 
@@ -132,3 +166,12 @@ netscope --import examples/metasploitable.xml
 ```
 
 A sample scan of a Metasploitable-style host is included so you can see the full report without touching a real network.
+
+## Tests
+
+```bash
+pip install -e ".[dev]"
+python -m pytest
+```
+
+The suite needs neither nmap nor root: it drives the offline paths (XML parsing, the knowledge base, ranking, the report writers, the CLI's `--import`, `--diff` and export flags).
