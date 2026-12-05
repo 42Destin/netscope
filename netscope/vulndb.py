@@ -1,30 +1,8 @@
 import json
-import re
 from importlib import resources
 
+from . import version
 from .model import Finding
-
-
-def _vtuple(v):
-    parts = re.findall(r"\d+", v or "")
-    return tuple(int(p) for p in parts) if parts else (0,)
-
-
-def _match(ver, spec):
-    spec = spec.strip()
-    if spec == "*":
-        return True
-    if not ver:
-        return False
-    cur = _vtuple(ver)
-    if " - " in spec:
-        lo, hi = spec.split(" - ", 1)
-        return _vtuple(lo) <= cur <= _vtuple(hi)
-    for op in ("<=", ">=", "==", "<", ">"):
-        if spec.startswith(op):
-            t = _vtuple(spec[len(op):])
-            return {"==": cur == t, "<": cur < t, "<=": cur <= t, ">": cur > t, ">=": cur >= t}[op]
-    return cur == _vtuple(spec)
 
 
 def load_db():
@@ -32,21 +10,70 @@ def load_db():
         return json.load(f)
 
 
-def _haystack(service):
-    bits = [service.name, service.product] + list(service.cpe)
-    return " ".join(b for b in bits if b).lower()
+def _cpe_parts(cpe):
+    """Split one CPE string into (searchable text, version), or None.
+
+    Handles both the CPE 2.2 URI form nmap emits (``cpe:/a:openssl:openssl:1.0.1f``)
+    and the CPE 2.3 formatted string (``cpe:2.3:a:openssl:openssl:1.0.1f:...``).
+    """
+    raw = str(cpe or "").strip()
+    if raw.startswith("cpe:/"):
+        fields = raw.split(":")
+        if len(fields) < 4:
+            return None
+        vendor, product = fields[2], fields[3]
+        ver = fields[4] if len(fields) > 4 else ""
+    elif raw.startswith("cpe:2.3:"):
+        fields = raw.split(":")
+        if len(fields) < 6:
+            return None
+        vendor, product, ver = fields[3], fields[4], fields[5]
+    else:
+        return None
+    product = product.replace("_", " ").replace("\\", "")
+    ver = ver.replace("\\", "")
+    text = " ".join(part for part in (vendor, product) if part and part != "*").lower()
+    if not text:
+        return None
+    return text, ("" if ver in ("", "*", "-") else ver)
+
+
+def candidates(service):
+    """(searchable text, version) pairs a knowledge-base entry may match.
+
+    The service banner and every CPE are separate candidates, because they can
+    describe different components: an HTTP service can carry an ``openssl``
+    CPE, and the OpenSSL version belongs to that CPE, not to the banner.  A
+    CPE-only version used to be compared against the banner's version, which
+    silently dropped exactly the library CVEs the scan reported.
+    """
+    out = [(" ".join(b for b in (service.name, service.product) if b).lower(), service.version)]
+    for cpe in service.cpe:
+        parsed = _cpe_parts(cpe)
+        if parsed:
+            out.append(parsed)
+    return [(text, ver) for text, ver in out if text]
 
 
 def correlate(host, service, db):
     found = []
-    hay = _haystack(service)
+    seen = set()
+    cands = candidates(service)
     for e in db:
-        if e["product"].lower() not in hay:
-            continue
+        needle = e["product"].lower()
         spec = e.get("versions", "*")
-        if not _match(service.version, spec):
+        hit = None
+        for text, ver in cands:
+            if needle in text and version.matches(ver, spec):
+                hit = ver
+                break
+        if hit is None:
             continue
-        conf = "likely" if spec != "*" and service.version else "possible"
+        key = (e.get("cve", ""), e["name"])
+        if key in seen:
+            continue
+        seen.add(key)
+        conf = "likely" if spec != "*" and hit else "possible"
         found.append(Finding(
             host=host.ip,
             port=service.port,
