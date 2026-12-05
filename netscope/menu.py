@@ -2,8 +2,6 @@ import ipaddress
 
 from . import parse, scan
 
-PROFILES = {"1": "fast", "2": "top", "3": "full", "4": "stealth", "": "fast"}
-
 
 def ask(prompt, default=""):
     try:
@@ -27,23 +25,15 @@ def _networks():
     return out
 
 
-def pick_profile():
-    print("  scan depth:  1) fast (top 1000)   2) quick (top 100)   3) full (all ports)   4) stealth (sudo)")
-    return PROFILES.get(ask("  > [1] "), "fast")
-
-
 def main_menu(nmap="nmap"):
     print()
-    print("netscope — what do you want to do?")
+    print("netscope")
     nets = _networks()
     subnet = nets[0][2] if nets else ""
-    if nets:
-        print("  (your network: " + "   ".join(n[2] for n in nets) + ")")
-    print("  1) scan my network         find live hosts, then scan them")
-    print("  2) scan a subnet or target you type it in")
-    print("  3) watch my network        re-scan on a timer, report what changes")
-    print("  4) analyze an existing nmap XML file")
-    print("  5) try the example scan    see a full report without scanning")
+    if subnet:
+        print(f"  (your network: {subnet})")
+    print("  1) scan my network    find live hosts, then scan them")
+    print("  2) scan a target      ip, host or subnet you type in")
     print("  q) quit")
     choice = ask("> ")
     if choice in (None, "", "q", "Q"):
@@ -51,7 +41,7 @@ def main_menu(nmap="nmap"):
 
     if choice == "1":
         if not subnet:
-            subnet = ask("  subnet to sweep (e.g. 192.168.1.0/24): ")
+            subnet = ask("  subnet (e.g. 192.168.1.0/24): ")
         if not subnet:
             return {"action": "quit"}
         print(f"  sweeping {subnet} for live hosts ...")
@@ -65,30 +55,10 @@ def main_menu(nmap="nmap"):
             print("  no live host found")
             return {"action": "quit"}
         print("  live hosts: " + "   ".join(ips))
-        return {"action": "scan", "targets": ips, "profile": pick_profile()}
+        return {"action": "scan", "targets": ips}
 
     if choice == "2":
         t = ask("  target (ip, host or cidr): ")
-        if not t:
-            return {"action": "quit"}
-        return {"action": "scan", "targets": t.split(), "profile": pick_profile()}
-
-    if choice == "3":
-        net = subnet or ask("  network to watch (e.g. 192.168.1.0/24): ")
-        if not net:
-            return {"action": "quit"}
-        raw = ask("  interval in seconds [300]: ", "300")
-        try:
-            interval = max(10, int(raw))
-        except (TypeError, ValueError):
-            interval = 300
-        return {"action": "watch", "targets": [net], "interval": interval}
-
-    if choice == "4":
-        p = ask("  path to nmap XML: ")
-        return {"action": "import", "imp": p} if p else {"action": "quit"}
-
-    if choice == "5":
-        return {"action": "example"}
+        return {"action": "scan", "targets": t.split()} if t else {"action": "quit"}
 
     return {"action": "quit"}

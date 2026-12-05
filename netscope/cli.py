@@ -4,7 +4,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from importlib import resources
 
 from . import exploit, menu, monitor, parse, progress, rank, report, scan, verify, vulndb
 
@@ -122,9 +121,14 @@ def watch_loop(a):
         return 0
 
 
-def _example_xml():
-    with resources.files("netscope.data").joinpath("example.xml").open(encoding="utf-8") as f:
-        return f.read()
+def do_exploit(findings):
+    if scan.available("msfconsole"):
+        fd, path = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
+        os.close(fd)
+        write_resource(findings, path)
+        launch_msf(path)
+    else:
+        sys.stdout.write("\n" + exploit.plan(findings))
 
 
 def _show(hosts, findings, a, color):
@@ -137,14 +141,9 @@ def post_scan(a, hosts, findings, color):
     while True:
         print()
         print("next:")
-        print("  1) verify findings       safe nmap detection, no exploitation")
-        print("  2) exploitation plan     the commands to run yourself")
-        print("  3) write Metasploit .rc  a resource script for later")
-        print("  4) open Metasploit now   staged checks; you type 'run' to exploit")
-        print("  5) filter by severity    show only what matters")
-        print("  6) save the report       JSON or Markdown file")
-        print("  7) show the report again")
-        print("  8) scan something else")
+        print("  1) confirm the findings   safe check, proves which are real")
+        print("  2) exploit                open Metasploit, staged and ready")
+        print("  3) scan something else")
         print("  q) quit")
         ch = menu.ask("> ")
         if ch in (None, "", "q", "Q"):
@@ -153,63 +152,20 @@ def post_scan(a, hosts, findings, color):
         if ch == "1":
             run_verify(a, shown, color)
         elif ch == "2":
-            sys.stdout.write("\n" + exploit.plan(shown))
+            do_exploit(shown)
         elif ch == "3":
-            path = menu.ask("  file [netscope.rc]: ", "netscope.rc")
-            if not path:
-                continue
-            write_resource(shown, path)
-            print(f"  wrote {path} — review it, then: msfconsole -r {path}")
-            if (menu.ask("  open it in Metasploit now? safe checks only [y/N] ") or "").lower() in ("y", "yes", "o", "oui"):
-                launch_msf(path)
-        elif ch == "4":
-            fd, path = tempfile.mkstemp(prefix="netscope-", suffix=".rc")
-            os.close(fd)
-            write_resource(shown, path)
-            launch_msf(path)
-        elif ch == "5":
-            print("  show findings at or above:  1) low   2) medium   3) high   4) critical")
-            a.min = {"1": "low", "2": "medium", "3": "high", "4": "critical"}.get(menu.ask("  > ") or "", a.min)
-            _show(hosts, findings, a, color)
-        elif ch == "6":
-            print("  format:  1) JSON   2) Markdown")
-            fmt = menu.ask("  > ")
-            path = menu.ask("  file: ")
-            if not path:
-                continue
-            if fmt == "1":
-                open(path, "w", encoding="utf-8").write(report.to_json(shown))
-            elif fmt == "2":
-                open(path, "w", encoding="utf-8").write(report.to_md(hosts, shown))
-            else:
-                print("  cancelled")
-                continue
-            print(f"  wrote {path}")
-        elif ch == "7":
-            _show(hosts, findings, a, color)
-        elif ch == "8":
             return "menu"
 
 
 def interactive_app(a):
     while True:
         m = menu.main_menu(a.nmap)
-        act = m["action"]
-        if act == "quit":
+        if m["action"] == "quit":
             return 0
-        if act == "watch":
-            a.targets, a.watch = m["targets"], m["interval"]
-            return watch_loop(a)
+        a.targets, a.profile, a.imp = m["targets"], "fast", None
+        sys.stderr.write("netscope: only scan networks you own or are explicitly authorized to test\n")
         try:
-            if act == "example":
-                hosts, findings = analyze(_example_xml())
-            elif act == "import":
-                a.imp = m["imp"]
-                hosts, findings = collect(a)
-            else:
-                a.targets, a.profile, a.imp = m["targets"], m["profile"], None
-                sys.stderr.write("netscope: only scan networks you own or are explicitly authorized to test\n")
-                hosts, findings = collect(a)
+            hosts, findings = collect(a)
         except (RuntimeError, OSError) as e:
             sys.stderr.write(f"error: {e}\n")
             continue

@@ -50,13 +50,13 @@ No Python dependencies. `nmap` is needed to scan; without it you can still analy
 
 ## Usage
 
-Run it with no target for a full interactive menu — no flags to learn. It detects your networks and lets you scan, watch, import a scan or try the example; then, once the report is printed, a second menu offers to verify the findings, print the exploitation plan, write or launch the Metasploit resource script, filter by severity, save the report, or scan something else:
+Run it with no target for a simple interactive menu — no flags to learn. You scan (your network or a target you type), read the report, then choose to **confirm** the findings (safe detection) or **exploit** (opens Metasploit, staged and ready):
 
 ```bash
 netscope          # or: netscope -i
 ```
 
-Everything below is also available as a flag for scripting, but the menu covers all of it.
+Everything below is also available as a flag for scripting and deeper control (profiles, watch mode, exports), but the menu covers the core scan → confirm → exploit loop.
 
 Or skip the menu entirely. `--auto` detects your network, sweeps it and scans whatever is live; `--watch` keeps doing that on an interval and prints only what changed since last time — a new device, a newly open port, a new finding:
 
